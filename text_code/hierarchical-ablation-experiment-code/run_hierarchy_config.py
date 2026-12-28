@@ -16,16 +16,13 @@ from collections import Counter
 import pandas as pd
 
 
-ROOT = Path(r"D:\VOCs钢铁\数据产出\kgdemoup\TKDE修")
 HERE = Path(__file__).resolve().parent
-OUTPUT_ROOT = HERE.parent
-APP_PATH = (
-    ROOT
-    / "04_消融实验_B1_C1_C2_S2"
-    / "层级消融统一"
-    / "app_c1_original_hierarchy_optimized_v2.py"
+REPO_ROOT = HERE.parents[1]
+OUTPUT_ROOT = Path(
+    os.environ.get("HIERARCHY_OUTPUT_ROOT", str(HERE / "outputs"))
 )
-QUESTIONS_XLSX = Path(r"D:\VOCs钢铁\数据产出\kgdemoup\score_by_expert.xlsx")
+APP_PATH = HERE / "app_c1_original_hierarchy_optimized_v2.py"
+QUESTIONS_FILE = REPO_ROOT / "test_data" / "evaluation_results_LLM.csv"
 EXPECTED_GRAPH = (27180, 81779)
 CONFIG_MODES = {
     "C2": "graph_only",
@@ -42,6 +39,13 @@ WIKI_PREFIX = "**🌐 [Web API] Global knowledge fallback:**"
 
 def now_text() -> str:
     return datetime.datetime.now().isoformat(timespec="seconds")
+
+
+def read_questions(path):
+    path = Path(path)
+    if path.suffix.lower() == ".csv":
+        return pd.read_csv(path, encoding="utf-8-sig")
+    return pd.read_excel(path, sheet_name="Sheet1")
 
 
 def load_app(module_name: str):
@@ -69,28 +73,28 @@ def classify_route(answer: str, explicit_route: str | None = None) -> str:
         if route in {"wiki", "wikipedia"}:
             return "Wiki"
         if route == "vector":
-            return "向量"
+            return "Vector"
         if route == "graph":
-            return "图"
+            return "Graph"
         if route == "not_found":
             return "Not found"
         if route == "error":
-            return "错误"
+            return "Error"
 
     text = str(answer or "").strip()
     if WIKI_PREFIX in text[:180]:
         return "Wiki"
     if LOCAL_PREFIX in text[:180]:
-        return "向量"
+        return "Vector"
     if text.startswith("System Error") or text.startswith("ERROR"):
-        return "错误"
+        return "Error"
     normalized = text.strip('"').strip("'").rstrip(".").strip().lower()
     if (
         normalized == "not found"
         or "Sorry, no relevant information" in text
     ):
         return "Not found"
-    return "图"
+    return "Graph"
 
 
 def is_error_text(text: str) -> bool:
@@ -179,7 +183,7 @@ def main() -> None:
         error = "%s: %s" % (type(exc).__name__, exc)
         console("APP_IMPORT_FAILED " + error)
         summary_path.write_text(
-            "# %s 运行失败\n\n- 开始：%s\n- 结束：%s\n- 错误：`%s`\n"
+            "# %s run failed\n\n- Started: %s\n- Finished: %s\n- Error: `%s`\n"
             % (args.config, started_at, now_text(), error),
             encoding="utf-8",
         )
@@ -210,7 +214,7 @@ def main() -> None:
         error = "%s: %s" % (type(exc).__name__, exc)
         console("PREFLIGHT_FAILED " + error)
         summary_path.write_text(
-            "# %s 运行失败\n\n- 开始：%s\n- 结束：%s\n- 错误：`%s`\n"
+            "# %s run failed\n\n- Started: %s\n- Finished: %s\n- Error: `%s`\n"
             % (args.config, started_at, now_text(), error),
             encoding="utf-8",
         )
@@ -231,7 +235,7 @@ def main() -> None:
         )
         raise SystemExit(2)
 
-    frame = pd.read_excel(QUESTIONS_XLSX, sheet_name="Sheet1")
+    frame = read_questions(QUESTIONS_FILE)
     questions = [
         str(value).strip()
         for value in frame["Test Question"].tolist()
@@ -325,7 +329,7 @@ def main() -> None:
         runtime_s = round(time.perf_counter() - q_started, 3)
         if error:
             display_answer = "Not found"
-            route = "错误"
+            route = "Error"
         else:
             display_answer = strip_prefix(answer)
             route = classify_route(answer, explicit_route)
@@ -377,7 +381,7 @@ def main() -> None:
     errors = [
         record
         for record in records
-        if record.get("Error") or record.get("route") == "错误"
+        if record.get("Error") or record.get("route") == "Error"
     ]
     total_tokens = sum(
         int(record.get("tokens_in", 0)) + int(record.get("tokens_out", 0))
@@ -411,19 +415,20 @@ def main() -> None:
     summary_path.write_text(
         "\n".join(
             [
-                "# %s 运行汇总" % args.config,
+                "# %s run summary" % args.config,
                 "",
-                "- 模式：`%s`" % mode,
-                "- 开始：%s" % started_at,
-                "- 结束：%s" % finished_at,
-                "- 完成记录：%d" % len(records),
-                "- 失败记录：%d" % len(errors),
-                "- 路由：`%s`" % json.dumps(dict(route_counts), ensure_ascii=False),
-                "- 平均耗时：%.3f 秒" % mean_runtime,
-                "- 总 token：%d" % total_tokens,
-                "- 异常标记：%s" % ("是" if anomaly else "否"),
+                "- Mode: `%s`" % mode,
+                "- Started: %s" % started_at,
+                "- Finished: %s" % finished_at,
+                "- Completed records: %d" % len(records),
+                "- Failed records: %d" % len(errors),
+                "- Routes: `%s`" % json.dumps(dict(route_counts), ensure_ascii=False),
+                "- Mean runtime: %.3f seconds" % mean_runtime,
+                "- Total tokens: %d" % total_tokens,
+                "- Anomaly flag: %s" % ("yes" if anomaly else "no"),
                 "",
-                "逐题日志见 `run_log.jsonl`，进度和重试见 `run_console.log`。",
+                "See `run_log.jsonl` for per-question logs and "
+                "`run_console.log` for progress and retries.",
             ]
         )
         + "\n",

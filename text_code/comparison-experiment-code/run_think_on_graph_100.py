@@ -23,6 +23,7 @@ import re
 import sys
 import time
 from collections import Counter
+from pathlib import Path
 
 import pandas as pd
 from neo4j import GraphDatabase
@@ -34,7 +35,8 @@ except ImportError as exc:
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-QUESTIONS_XLSX = r"D:\VOCs钢铁\数据产出\kgdemoup\score_by_expert.xlsx"
+REPO_ROOT = Path(HERE).resolve().parents[1]
+QUESTIONS_FILE = str(REPO_ROOT / "test_data" / "evaluation_results_LLM.csv")
 DEFAULT_OUT = os.path.join(HERE, "think_on_graph_100.jsonl")
 SUPPORTED_GRAPH_SIGNATURES = {
     "c1_aura_186a3125": (27180, 80112),
@@ -55,6 +57,13 @@ STOP_TERMS = {
 
 def timestamp():
     return datetime.datetime.now().isoformat(timespec="seconds")
+
+
+def read_questions(path):
+    path = Path(path)
+    if path.suffix.lower() == ".csv":
+        return pd.read_csv(path, encoding="utf-8-sig")
+    return pd.read_excel(path, sheet_name="Sheet1")
 
 
 def log_line(handle, message):
@@ -452,7 +461,7 @@ def main():
     parser.add_argument("--evidence-paths", type=int, default=8)
     parser.add_argument("--chunk-limit", type=int, default=24)
     parser.add_argument("--out", default=DEFAULT_OUT)
-    parser.add_argument("--questions", default=QUESTIONS_XLSX)
+    parser.add_argument("--questions", default=QUESTIONS_FILE)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--allow-count-mismatch", action="store_true")
     parser.add_argument("--fresh", action="store_true")
@@ -491,7 +500,7 @@ def main():
         llm_kwargs["base_url"] = base_url.strip()
     llm = ChatOpenAI(**llm_kwargs)
 
-    frame = pd.read_excel(args.questions, sheet_name="Sheet1")
+    frame = read_questions(args.questions)
     questions = [str(value).strip() for value in frame["Test Question"].tolist() if str(value).strip()]
     selected = questions[args.offset: args.offset + args.limit]
     if not os.path.exists(args.out):
@@ -626,16 +635,16 @@ def main():
     log_line(log_handle, "SUMMARY " + json.dumps(summary, ensure_ascii=False))
     log_handle.close()
 
-    score_path = os.path.join(HERE, "ThinkOnGraph_专家评分表_空白.csv")
+    score_path = os.path.join(HERE, "ThinkOnGraph_expert_scoring_template.csv")
     score_frame = pd.DataFrame({
-        "编号": [record["qid"] for record in successful],
-        "测试问题": [record["question"] for record in successful],
-        "ThinkOnGraph答案": [record["answer"] for record in successful],
+        "ID": [record["qid"] for record in successful],
+        "Test Question": [record["question"] for record in successful],
+        "ThinkOnGraph Answer": [record["answer"] for record in successful],
         "ExpertA": "",
         "ExpertB": "",
         "ExpertC": "",
         "ExpertD": "",
-        "备注": "",
+        "Notes": "",
     })
     score_frame.to_csv(score_path, index=False, encoding="utf-8-sig")
     print("Scoring template: %s" % score_path)

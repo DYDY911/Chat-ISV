@@ -198,8 +198,8 @@ def main() -> None:
         raise SystemExit("OPENAI_API_KEY is required.")
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    frame = pd.read_csv(INPUT_CSV).sort_values("编号").reset_index(drop=True)
-    if len(frame) != 100 or frame["编号"].nunique() != 100:
+    frame = pd.read_csv(INPUT_CSV).sort_values("ID").reset_index(drop=True)
+    if len(frame) != 100 or frame["ID"].nunique() != 100:
         raise ValueError("Expected 100 current C3 records with unique IDs.")
     missing = frame[frame["Route_Layer"].astype(str).eq("Not found")].copy()
     if len(missing) != 11:
@@ -208,7 +208,7 @@ def main() -> None:
             % len(missing)
         )
 
-    missing_qids = [int(value) for value in missing["编号"]]
+    missing_qids = [int(value) for value in missing["ID"]]
     pd.DataFrame(
         {
             "Question_ID": missing_qids,
@@ -260,7 +260,7 @@ def main() -> None:
     )
 
     for index, qid in enumerate(pending, start=1):
-        source = frame[frame["编号"].astype(int) == qid].iloc[0]
+        source = frame[frame["ID"].astype(int) == qid].iloc[0]
         question = str(source["Test Question"])
         question_started = time.perf_counter()
         keyword_ms = summary_ms = wiki_ms = 0.0
@@ -375,7 +375,7 @@ def main() -> None:
     combined_eval_rows = []
     exp_cols = expert_columns(frame)
     for _, row in frame.iterrows():
-        qid = int(row["编号"])
+        qid = int(row["ID"])
         base_route = str(row["Route_Layer"])
         if qid in wiki_by_qid:
             wiki = wiki_by_qid[qid]
@@ -414,7 +414,7 @@ def main() -> None:
         combined_records.append(record)
         combined_eval_rows.append(
             {
-                "编号": qid,
+                "ID": qid,
                 "Test Question": str(row["Test Question"]),
                 "Answer": answer,
                 "Ground Truth": str(row["Ground Truth"]),
@@ -427,7 +427,7 @@ def main() -> None:
                 "LLM_Calls": calls,
                 "Tokens_In": tokens_in,
                 "Tokens_Out": tokens_out,
-                "备注": "",
+                "Notes": "",
             }
         )
     write_jsonl(COMBINED_JSONL, combined_records)
@@ -438,10 +438,10 @@ def main() -> None:
     new_rows = []
     for qid in missing_qids:
         record = wiki_by_qid[qid]
-        source = frame[frame["编号"].astype(int) == qid].iloc[0]
+        source = frame[frame["ID"].astype(int) == qid].iloc[0]
         new_rows.append(
             {
-                "编号": qid,
+                "ID": qid,
                 "Test Question": str(source["Test Question"]),
                 "Answer": record["answer"],
                 "Ground Truth": str(source["Ground Truth"]),
@@ -449,20 +449,20 @@ def main() -> None:
                 "Expert B": "",
                 "Expert C": "",
                 "Expert D": "",
-                "备注": "",
+                "Notes": "",
             }
         )
     pd.DataFrame(new_rows).to_csv(NEW_EXPERT_CSV, index=False, encoding="utf-8-sig")
 
-    answer_lines = ["# C3+Wiki 新增 11 题答案", ""]
+    answer_lines = ["# C3+Wiki answers for the 11 newly routed questions", ""]
     for row in new_rows:
         answer_lines.extend(
             [
-                f"## Q{row['编号']}",
+                f"## Q{row['ID']}",
                 "",
                 f"**Question:** {row['Test Question']}",
                 "",
-                f"**Route:** {wiki_by_qid[row['编号']]['route']}",
+                f"**Route:** {wiki_by_qid[row['ID']]['route']}",
                 "",
                 row["Answer"],
                 "",

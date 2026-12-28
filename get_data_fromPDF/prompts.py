@@ -191,7 +191,7 @@ CRITICAL GRAPH CONSISTENCY RULES
    - Add the new surface form to aliases.
    - Prefer short, general, domain-standard names.
      Examples:
-       "烧结工序" > "钢铁烧结生产工序"
+       "sintering process" > "iron and steel sintering production process"
        "combustion process" > "landfill gas combustion process"
        "benzene" > "benzene emissions"
 

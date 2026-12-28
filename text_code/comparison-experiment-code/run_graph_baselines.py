@@ -32,11 +32,8 @@ from sentence_transformers import SentenceTransformer
 
 
 HERE = Path(__file__).resolve().parent
-ROOT = Path(r"D:\VOCs钢铁\数据产出\kgdemoup")
-CREDENTIAL_FILE = Path(
-    r"D:\VOCs钢铁\数据产出\Neo4j-186a3125-Created-2026-10-07.txt"
-)
-QUESTIONS_CSV = ROOT / r"评价指标\evaluation_results.csv"
+REPO_ROOT = HERE.parents[1]
+QUESTIONS_CSV = REPO_ROOT / "test_data" / "evaluation_results_LLM.csv"
 MODEL = "gpt-4o-mini"
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 QUERY_PREFIX = "Represent this question for searching relevant passages: "
@@ -97,15 +94,11 @@ def sha256_file(path: Path) -> str:
 
 
 def load_config() -> dict[str, str]:
-    config = {}
-    for line in CREDENTIAL_FILE.read_text(encoding="utf-8").splitlines():
-        if "=" in line and not line.lstrip().startswith("#"):
-            key, value = line.split("=", 1)
-            config[key.strip()] = value.strip()
-    required = {"NEO4J_URI", "NEO4J_USERNAME", "NEO4J_PASSWORD", "NEO4J_DATABASE"}
-    missing = required - set(config)
+    required = ("NEO4J_URI", "NEO4J_USERNAME", "NEO4J_PASSWORD", "NEO4J_DATABASE")
+    config = {key: os.environ.get(key, "") for key in required}
+    missing = [key for key, value in config.items() if not value]
     if missing:
-        raise RuntimeError(f"Missing Neo4j credentials: {sorted(missing)}")
+        raise RuntimeError(f"Missing Neo4j environment variables: {missing}")
     return config
 
 
@@ -675,7 +668,7 @@ def main() -> None:
         record = answer_by_qid.get(item["qid"], {})
         template_rows.append(
             {
-                "编号": item["qid"],
+                "ID": item["qid"],
                 "Test Question": item["question"],
                 "Answer": record.get("answer", ""),
                 "Ground Truth": item["ground_truth"],
@@ -683,7 +676,7 @@ def main() -> None:
                 "Expert B": "",
                 "Expert C": "",
                 "Expert D": "",
-                "备注": "",
+                "Notes": "",
             }
         )
     pd.DataFrame(template_rows).to_csv(

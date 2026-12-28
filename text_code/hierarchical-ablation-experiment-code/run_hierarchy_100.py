@@ -18,14 +18,14 @@ import pandas as pd
 
 
 HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[1]
 QA_DIR = HERE.parent / "qa_benchmark"
 sys.path.insert(0, str(QA_DIR))
 sys.path.insert(0, str(HERE))
 
-QUESTIONS_XLSX = Path(r"D:\VOCs钢铁\数据产出\kgdemoup\score_by_expert.xlsx")
+QUESTIONS_FILE = REPO_ROOT / "test_data" / "evaluation_results_LLM.csv"
 DEFAULT_FAISS = Path(
-    r"C:\Users\Lenovo\.codex\visualizations\2026\10\01"
-    r"\01a0f62a-1b3d-7b30-a216-f5a5183e40cc\wiki_faiss"
+    os.environ.get("FAISS_DIR", str(REPO_ROOT / "test_data" / "env_faiss_index"))
 )
 SUPPORTED_GRAPH_SIGNATURES = {
     "c1_aura_186a3125": (27180, 80112),
@@ -36,6 +36,13 @@ VECTOR_PREFIX = (
     "**📚 [Local DB] Answer formulated based on domain-specific literature:**"
 )
 WIKI_PREFIX = "**🌐 [Web API] Global knowledge fallback:**"
+
+
+def read_questions(path):
+    path = Path(path)
+    if path.suffix.lower() == ".csv":
+        return pd.read_csv(path, encoding="utf-8-sig")
+    return pd.read_excel(path, sheet_name="Sheet1")
 
 
 def file_sha256(path: Path) -> str:
@@ -177,7 +184,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=100)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--questions", type=Path, default=QUESTIONS_XLSX)
+    parser.add_argument("--questions", type=Path, default=QUESTIONS_FILE)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--allow-count-mismatch", action="store_true")
     parser.add_argument("--retries", type=int, default=2)
@@ -227,7 +234,7 @@ def main() -> None:
     if args.mode != "vector_only":
         signature = verify_graph(app_bench, args.allow_count_mismatch, log)
 
-    frame = pd.read_excel(args.questions, sheet_name="Sheet1")
+    frame = read_questions(args.questions)
     questions = [
         str(value).strip()
         for value in frame["Test Question"].tolist()
@@ -437,22 +444,22 @@ def main() -> None:
 
     if not args.skip_score_template:
         labels = {
-            "full": "C1完整层级",
-            "graph_only": "C2仅图",
-            "graph_vector": "C3图加向量",
-            "vector_only": "C4仅向量",
+            "full": "C1_full_cascade",
+            "graph_only": "C2_graph_only",
+            "graph_vector": "C3_graph_plus_vector",
+            "vector_only": "C4_vector_only",
         }
-        score_path = HERE / ("%s_专家评分表_空白.csv" % labels[args.mode])
+        score_path = HERE / ("%s_expert_scoring_template.csv" % labels[args.mode])
         score = pd.DataFrame(
             {
-                "编号": [record["qid"] for record in records],
-                "测试问题": [record["question"] for record in records],
-                "%s答案" % labels[args.mode]: [record["answer"] for record in records],
-                "ExpertA": "",
-                "ExpertB": "",
-                "ExpertC": "",
-                "ExpertD": "",
-                "备注": "",
+                "ID": [record["qid"] for record in records],
+                "Test Question": [record["question"] for record in records],
+                "%s Answer" % labels[args.mode]: [record["answer"] for record in records],
+                "Expert A": "",
+                "Expert B": "",
+                "Expert C": "",
+                "Expert D": "",
+                "Notes": "",
             }
         )
         score.to_csv(score_path, index=False, encoding="utf-8-sig")

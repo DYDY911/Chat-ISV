@@ -580,7 +580,7 @@ def answer_question(message, history, api_key, base_url):
             ):
                 formatted_history += f"[{role}]: {content}\n\n"
         elif isinstance(content, (list, tuple)):
-            formatted_history += f"[{role}]: [多模态或文件内容]\n\n"
+            formatted_history += f"[{role}]: [multimodal or file content]\n\n"
 
     history.append({"role": "user", "content": message})
     if not api_key or not api_key.startswith("sk-"):

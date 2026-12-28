@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 r"""
-B1 向量 RAG 基线：同 382 篇论文语料，同生成提示，不加严格拒答。
+B1 vector-RAG baseline: same 382-paper corpus and generation prompt,
+without the strict-refusal policy.
 
-用法：
+Usage:
   python vector_rag.py --limit 3 --out result_3.jsonl
 """
 import os
@@ -11,14 +12,22 @@ import json
 import time
 import hashlib
 import argparse
+from pathlib import Path
 import pandas as pd
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
-INDEX_DIR = (r"C:\Users\Lenovo\.codex\visualizations\2026\10\01"
-             r"\01a0f62a-1b3d-7b30-a216-f5a5183e40cc\corpus_faiss")
-QUESTIONS_XLSX = r"D:\VOCs钢铁\数据产出\kgdemoup\score_by_expert.xlsx"
+HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[1]
+INDEX_DIR = Path(
+    os.environ.get("FAISS_DIR", str(REPO_ROOT / "test_data" / "env_faiss_index"))
+)
+QUESTIONS_FILE = Path(
+    os.environ.get(
+        "QUESTIONS_FILE", str(REPO_ROOT / "test_data" / "evaluation_results_LLM.csv")
+    )
+)
 
 TOP_K = 16
 KEEP = 8
@@ -50,7 +59,10 @@ QA_TEMPLATE = """You are an authoritative environmental engineering and material
 
 
 def load_questions(n):
-    d = pd.read_excel(QUESTIONS_XLSX, sheet_name="Sheet1")
+    if QUESTIONS_FILE.suffix.lower() == ".csv":
+        d = pd.read_csv(QUESTIONS_FILE, encoding="utf-8-sig")
+    else:
+        d = pd.read_excel(QUESTIONS_FILE, sheet_name="Sheet1")
     qs = [str(x).strip() for x in d["Test Question"].tolist() if str(x).strip()]
     return qs[:n]
 
@@ -58,13 +70,13 @@ def load_questions(n):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=3)
-    ap.add_argument("--out", default=r"D:\VOCs钢铁\数据产出\baselines\vector_rag_test.jsonl")
+    ap.add_argument("--out", default=str(HERE / "vector_rag_test.jsonl"))
     a = ap.parse_args()
 
     api_key = os.environ.get("OPENAI_API_KEY", "")
     base_url = os.environ.get("OPENAI_BASE_URL", "")
     if not api_key:
-        raise SystemExit("请先设置 OPENAI_API_KEY")
+        raise SystemExit("Set OPENAI_API_KEY before running the baseline.")
 
     from langchain_community.embeddings import HuggingFaceBgeEmbeddings
     from langchain_community.vectorstores import FAISS
@@ -79,7 +91,7 @@ def main():
     client = OpenAI(api_key=api_key, base_url=base_url, timeout=120.0, max_retries=1)
 
     qs = load_questions(a.limit)
-    print("题目数:", len(qs), flush=True)
+    print("Number of questions:", len(qs), flush=True)
 
     out = open(a.out, "w", encoding="utf-8")
     for i, q in enumerate(qs, 1):
@@ -118,7 +130,7 @@ def main():
         print("[%d/%d] %.1fs  in=%d out=%d  pass=%d  %s" %
               (i, len(qs), dt, tin, tout, len(keep), answer[:70].replace("\n", " ")), flush=True)
     out.close()
-    print("结果写入:", a.out)
+    print("Results written to:", a.out)
 
 
 if __name__ == "__main__":

@@ -27,14 +27,22 @@ from graphrag.config.embeddings import entity_description_embedding
 
 
 HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[1]
 ROOT = HERE / "workspace"
-QUESTIONS_XLSX = Path(r"D:\VOCs钢铁\数据产出\kgdemoup\score_by_expert.xlsx")
+QUESTIONS_FILE = REPO_ROOT / "test_data" / "evaluation_results_LLM.csv"
 DEFAULT_OUT = HERE / "graphrag_local_100.jsonl"
 RESPONSE_TYPE = "Multiple Paragraphs"
 
 
 def error_record(record):
     return bool(str(record.get("error", "")).strip()) or record.get("route") == "error"
+
+
+def read_questions(path):
+    path = Path(path)
+    if path.suffix.lower() == ".csv":
+        return pd.read_csv(path, encoding="utf-8-sig")
+    return pd.read_excel(path, sheet_name="Sheet1")
 
 
 def compact_records(path):
@@ -235,18 +243,18 @@ async def run_all(engine, questions, completed, out_path, retries):
     )
     score = pd.DataFrame(
         {
-            "编号": [record["qid"] for record in successful],
-            "测试问题": [record["question"] for record in successful],
-            "GraphRAG答案": [record["answer"] for record in successful],
+            "ID": [record["qid"] for record in successful],
+            "Test Question": [record["question"] for record in successful],
+            "GraphRAG Answer": [record["answer"] for record in successful],
             "ExpertA": "",
             "ExpertB": "",
             "ExpertC": "",
             "ExpertD": "",
-            "备注": "",
+            "Notes": "",
         }
     )
     score.to_csv(
-        out_path.parent / "GraphRAG_专家评分表_空白.csv",
+        out_path.parent / "GraphRAG_expert_scoring_template.csv",
         index=False,
         encoding="utf-8-sig",
     )
@@ -259,7 +267,7 @@ def main_run(args):
     config = load_config(ROOT)
     questions = [
         str(value).strip()
-        for value in pd.read_excel(args.questions, sheet_name="Sheet1")["Test Question"].tolist()
+        for value in read_questions(args.questions)["Test Question"].tolist()
         if str(value).strip()
     ][: args.limit]
     out_path = Path(args.out)
@@ -284,7 +292,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=100)
     parser.add_argument("--retries", type=int, default=3)
-    parser.add_argument("--questions", default=str(QUESTIONS_XLSX))
+    parser.add_argument("--questions", default=str(QUESTIONS_FILE))
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--fresh", action="store_true")
     args = parser.parse_args()

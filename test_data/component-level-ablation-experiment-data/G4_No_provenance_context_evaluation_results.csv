@@ -1,4 +1,4 @@
-﻿编号,Test Question,Answer,Ground Truth,Expert A,Expert B,Expert C,Expert D,BGE_Cosine,BERTScore_F1,ROUGE-L,Keyword_Recall,Matched_Concept_Groups,Total_Concept_Groups,Matched_Concepts,Missing_Concepts,Route_Layer,Runtime_sec,LLM_Calls,Tokens_In,Tokens_Out
+﻿ID,Test Question,Answer,Ground Truth,Expert A,Expert B,Expert C,Expert D,BGE_Cosine,BERTScore_F1,ROUGE-L,Keyword_Recall,Matched_Concept_Groups,Total_Concept_Groups,Matched_Concepts,Missing_Concepts,Route_Layer,Runtime_sec,LLM_Calls,Tokens_In,Tokens_Out
 1,"What does the context mention about the NMHC emissions or emission factors during the sintering process?""","During the sintering process, several types of non-methane hydrocarbons (NMHC) are emitted. The context specifically identifies the following NMHC species associated with sintering:
 
 1. **Non-Methane Hydrocarbons (NMHC)** - General category of emissions.
@@ -1182,7 +1182,7 @@ By systematically identifying VOC sources, collecting and analyzing data, and de
   - n-Hexane
   - n-Heptane
   - Naphthalene
-  - 二次有机气溶胶 (Secondary Organic Aerosol)
+  - Secondary Organic Aerosol
 - **Energy Reduction Potential**: Optimizing production processes and utilizing alternative energy sources can lead to significant energy savings and reduced VOC emissions.
 
 ### 3. Converter Steelmaking

@@ -2,22 +2,23 @@
 # -*- coding: utf-8 -*-
 
 """
-Neo4j 
+Import normalized extraction records into Neo4j.
 """
 
 import json
 import uuid
 import re
+import os
 from pathlib import Path
 from typing import Dict, Any, Optional
 from neo4j import GraphDatabase, basic_auth
 from tqdm import tqdm
 
 # ========================================
-JSONL_PATH = Path(r"D:\\X\X\\X\X\\llmpdf_extracted.clean.jsonl")
-NEO4J_URI  = "bolt://XXXXXXXX"
-NEO4J_USER = "neo4j"
-NEO4J_PASS = "XXXXXXXXX"
+JSONL_PATH = Path(os.environ.get("JSONL_PATH", "data/llmpdf_extracted.clean.jsonl"))
+NEO4J_URI = os.environ.get("NEO4J_URI", "bolt://localhost:7687")
+NEO4J_USER = os.environ.get("NEO4J_USERNAME", "neo4j")
+NEO4J_PASS = os.environ.get("NEO4J_PASSWORD", "")
 BATCH_SIZE = 200
 # ==============================================
 
@@ -151,7 +152,7 @@ def ingest_record(tx, rec: Dict[str, Any]):
     evidence_texts = []
 
     def collect_text(t):
-        """统一处理 str / list[str]"""
+        """Normalize a string or a list of strings."""
         if isinstance(t, str):
          if t.strip():
             evidence_texts.append(t.strip())

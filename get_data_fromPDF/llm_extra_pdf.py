@@ -89,7 +89,7 @@ def save_progress(progress_path: Path, processed: Set[str]) -> None:
         encoding='utf-8'
     )
 
-# ========== 主处理 ==========
+# ========== Main processing ==========
 def process_pdf(pdf_path: Path, processed_chunks: Set[str]) -> None:
     print(f"settle file: {pdf_path.name}")
     text = extract_text_from_pdf(pdf_path)
@@ -144,7 +144,7 @@ def main():
         except Exception as e:
             print(f"Failed to clean progress.json: {e}")
 
-    print("\n✅ All done, results saved to: OUTPUT_JSONL.resolve())
+    print(f"\nAll done. Results saved to: {OUTPUT_JSONL.resolve()}")
 
 if __name__ == "__main__":
     main()

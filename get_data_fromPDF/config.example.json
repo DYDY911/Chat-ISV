@@ -1,0 +1,11 @@
+{
+  "api_key": "YOUR_API_KEY",
+  "api_base": "https://api.openai.com/v1",
+  "model": "gpt-4o-mini",
+  "input_dir": "path/to/pdfs",
+  "output_jsonl": "output.jsonl",
+  "chunk_chars": 2000,
+  "max_retry": 6,
+  "temperature": 0.2,
+  "clear_progress_on_complete": true
+}

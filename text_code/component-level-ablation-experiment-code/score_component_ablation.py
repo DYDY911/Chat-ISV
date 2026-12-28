@@ -18,21 +18,23 @@ from scipy import stats
 
 
 HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[1]
 OUTPUT_ROOT = Path(
-    os.environ.get("COMPONENT_OUTPUT_ROOT", str(HERE.parent))
+    os.environ.get("COMPONENT_OUTPUT_ROOT", str(HERE / "outputs"))
 ).resolve()
-EXPERIMENT = HERE.parent.parent
-BASELINE = (
-    EXPERIMENT
-    / "20261111夜跑层级消融"
-    / "C1_original"
-    / "C1_original_evaluation_results.csv"
+BASELINE = Path(
+    os.environ.get(
+        "C1_BASELINE",
+        str(
+            REPO_ROOT
+            / "test_data"
+            / "comparison-experiment-data"
+            / "C1_original_evaluation_results.csv"
+        ),
+    )
 )
-GT_V2 = (
-    EXPERIMENT.parent
-    / "06_原始主对照评分与统计"
-    / "参考答案构建方案"
-    / "GT_v2_100题"
+GT_V2 = Path(
+    os.environ.get("GT_V2_DIR", str(REPO_ROOT / "test_data" / "GT_v2_keyword_groups"))
 )
 CONFIG_NAMES = {
     "G1": "G1_Explicit_only",
@@ -41,7 +43,7 @@ CONFIG_NAMES = {
     "G4": "G4_No_provenance_context",
 }
 TARGET_COLUMNS = [
-    "编号",
+    "ID",
     "Test Question",
     "Answer",
     "Ground Truth",
@@ -87,7 +89,7 @@ def load_groups() -> dict[int, list[dict]]:
     frame = pd.read_csv(GT_V2 / "03_GT_v2_keyword_groups.csv")
     frame = frame[frame["required"].astype(bool)]
     groups: dict[int, list[dict]] = {}
-    for qid, part in frame.groupby("编号"):
+    for qid, part in frame.groupby("ID"):
         rows = []
         for _, row in part.iterrows():
             aliases = json.loads(row["aliases"])
@@ -138,7 +140,7 @@ def main() -> None:
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
     os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
-    baseline = pd.read_csv(BASELINE).sort_values("编号").reset_index(drop=True)
+    baseline = pd.read_csv(BASELINE).sort_values("ID").reset_index(drop=True)
     run_records = [
         json.loads(line)
         for line in run_path.read_text(encoding="utf-8").splitlines()
@@ -149,7 +151,7 @@ def main() -> None:
         raise ValueError(
             f"Expected 100 baseline and run rows, got {len(baseline)} and {len(run_frame)}"
         )
-    if baseline["编号"].astype(int).tolist() != run_frame["qid"].astype(int).tolist():
+    if baseline["ID"].astype(int).tolist() != run_frame["qid"].astype(int).tolist():
         raise ValueError("Baseline and component-ablation question IDs are not aligned.")
 
     groups = load_groups()
@@ -198,7 +200,7 @@ def main() -> None:
                 missing.append(group["concept"])
         rows.append(
             {
-                "编号": qid,
+                "ID": qid,
                 "Test Question": record["question"],
                 "Answer": record["answer"],
                 "Ground Truth": baseline.iloc[index]["Ground Truth"],

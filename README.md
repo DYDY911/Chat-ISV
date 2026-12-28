@@ -17,7 +17,7 @@
 
 | Feature | Description |
 |---------|-------------|
-| **Neo4j Knowledge Graph** | Industry-specific VOCs graph with 9 entity types (Process, EmissionSource, VOCSpecies, ControlTech, Method, Regulation, Factor, Mechanism, Scenario) and 12 relation types |
+| **Neo4j Knowledge Graph** | Industry-specific VOC graph with 9 domain-entity types, 14 semantic relationship types, and chunk-level provenance links |
 | **3-Tier Hybrid RAG** | Graph RAG → Local Vector DB (FAISS/BGE) → Wikipedia fallback for robust recall |
 | **Dynamic Subgraph Visualization** | PyVis-powered interactive network visualization showing 1st-degree relations |
 | **Smart Query Translation** | LLM-powered Cypher query generation with domain-specific rules (fuzzy matching, type casting, context isolation) |
@@ -72,12 +72,15 @@
 - `Regulation` - Environmental regulations
 - `Factor`, `Mechanism`, `Scenario` - Supporting technical concepts
 
-**Relationship Types (12):**
-- `emits`: EmissionSource/Process → VOCSpecies
-- `controlled_by`: Process/EmissionSource → ControlTech
-- `measured_by`: EmissionSource/VOCSpecies → Method
-- `regulated_by`: Process/EmissionSource → Regulation
-- `participates_in`, `influenced_by`, `correlates_with` - Other associations
+**Semantic Relationship Types (14):**
+- `EMITS`, `PARTICIPATES_IN`, `INFLUENCED_BY`, `MEASURED_BY`
+- `INFERRED_CONTROLLED_BY`, `CONTRIBUTES_TO`, `CONTROLLED_BY`
+- `CO_OCCURS_IN_SENTENCE`, `CORRELATES_WITH`, `REGULATED_BY`
+- `OCCURS_UNDER`, `BELONGS_TO`, `CO_OCCURS_IN_PARAGRAPH`, `COMPARED_TO`
+
+The provenance layer uses `MENTIONS` links from source `Chunk` nodes to extracted
+entities. Relation provenance is recorded separately as explicit, model-inferred,
+heuristic, or rule-inferred.
 
 ---
 
@@ -109,7 +112,7 @@ Extract entities and relations from PDF documents:
 
 ```bash
 cd get_data_fromPDF
-# 1. Edit config.json to set your API key and input directory
+# 1. Copy config.example.json to config.json and set your API key and input directory
 # 2. Place PDF files in the input directory
 python llm_extra_pdf.py
 ```
@@ -122,8 +125,7 @@ Import extracted data into Neo4j:
 
 ```bash
 cd data_to_kg
-# 1. Edit to_4demo.py to set NEO4J_URI, NEO4J_USER, NEO4J_PASS
-# 2. Set JSONL_PATH to point to the output from Step 1
+# Configure Neo4j and the extracted JSONL path through environment variables
 python to_4demo.py
 ```
 
@@ -147,7 +149,7 @@ hf_embeddings = HuggingFaceBgeEmbeddings(
     encode_kwargs={'normalize_embeddings': True}
 )
 
-# Build and save FAISS index
+# The released index is stored in test_data/env_faiss_index and can also be rebuilt locally
 faiss = FAISS.from_documents(documents, hf_embeddings)
 faiss.save_local("test_data/env_faiss_index")
 ```
@@ -158,27 +160,24 @@ faiss.save_local("test_data/env_faiss_index")
 
 ### LLM API Config (`get_data_fromPDF/config.json`)
 
-```json
-{
-  "api_key": "your-api-key",
-  "api_base": "https://api.openai.com/v1",
-  "model": "gpt-4o-mini",
-  "input_dir": "path/to/pdfs",
-  "output_jsonl": "output.jsonl",
-  "chunk_chars": 2000,
-  "max_retry": 6,
-  "temperature": 0.2
-}
+Copy `get_data_fromPDF/config.example.json` to `get_data_fromPDF/config.json`
+and replace the placeholder values with your own settings. Do not commit the
+populated configuration file.
+
+### Neo4j Configuration
+
+The ingestion and evaluation scripts read connection settings from environment
+variables:
+
+```bash
+NEO4J_URI="bolt://localhost:7687"
+NEO4J_USERNAME="neo4j"
+NEO4J_PASSWORD="your-password"
+NEO4J_DATABASE="neo4j"
+JSONL_PATH="data/llmpdf_extracted.clean.jsonl"
 ```
 
-### Neo4j Config (`data_to_kg/to_4demo.py`)
-
-```python
-NEO4J_URI = "bolt://localhost:7687"
-NEO4J_USER = "neo4j"
-NEO4J_PASS = "your-password"
-BATCH_SIZE = 200
-```
+Never place credentials directly in source files, logs, notebooks, or commits.
 
 ### Cypher Query Rules
 
@@ -202,18 +201,55 @@ Chat-ISV/
 ├── get_data_fromPDF/          # PDF Information Extraction
 │   ├── llm_extra_pdf.py      # PDF extraction + LLM entity-relation extraction
 │   ├── prompts.py            # LLM extraction prompts
-│   └── progress.json         # Extraction progress checkpoint
-├── test_data/                 # Test Data
-│   ├── env_faiss_index/      # Vector index files
-│   ├── score_by_expert.xlsx  # Expert scoring data
+│   └── config.example.json   # Configuration template
+├── test_data/                 # Frozen evaluation data
+│   ├── comparison-experiment-data/
+│   ├── component-level-ablation-experiment-data/
+│   ├── hierarchical-ablation-experiment-data/
+│   ├── question-type-analysis/
+│   ├── external30_all_system_answers.csv
+│   ├── evaluation_results_LLM.csv
+│   ├── GT.csv
+│   ├── KG-evaluation_results.csv
 │   └── Visualization of scoring.py
-├── text_record/               # Text Records
-│   └── text.log              # Run logs
+├── text_code/                 # Evaluation and ablation code
+│   ├── comparison-experiment-code/
+│   ├── component-level-ablation-experiment-code/
+│   └── hierarchical-ablation-experiment-code/
+├── text_record/               # Interaction and experiment logs
+│   ├── text.log
+│   ├── comparison-experiment-logs/
+│   ├── component-level-ablation-experiment-logs/
+│   └── hierarchical-ablation-experiment-logs/
 ├── requirements.txt           # Python dependencies
 └── README.md                  # Project documentation
 ```
 
 ---
+
+## Data, Code, and Logs
+
+- `test_data/` contains the frozen per-question answers, four-expert ratings,
+  automatic metrics, token counts, runtime records, route labels, and
+  statistical comparison inputs used in the manuscript and Supporting
+  Information. The main benchmark and the external 30-question evaluation are
+  stored separately; the post-hoc natural-language multi-hop supplement is in
+  `test_data/question-type-analysis/`.
+- `text_code/` contains the reference implementation and scripts for the
+  controlled comparison, retrieval-tier ablations, graph-construction component
+  ablations, and supplementary graph-context baselines. These are research
+  scripts; configure model endpoints, Neo4j, and local corpus resources through
+  environment variables.
+- `text_record/` contains the interaction log `text.log` and per-question JSONL
+  run logs for the reported experiments. Paths, credentials, and non-English
+  annotations have been removed from the public snapshot. Reconciled logs (when
+  present in the broader release package) are derived, data-bound copies that
+  retain the original record, whereas the JSONL files here are the finalized
+  run records.
+- The released FAISS vector index (`test_data/env_faiss_index/index.faiss` and
+  `index.pkl`) is retained for reproducibility. Neo4j dumps and paper full
+  texts are intentionally excluded. The vector index can also be rebuilt from
+  the licensed source corpus using the embedding model specified above.
 
 ## 🎨 Customization
 

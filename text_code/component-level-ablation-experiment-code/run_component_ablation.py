@@ -20,13 +20,14 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 OUTPUT_ROOT = Path(
-    os.environ.get("COMPONENT_OUTPUT_ROOT", str(HERE.parent))
+    os.environ.get("COMPONENT_OUTPUT_ROOT", str(HERE / "outputs"))
 ).resolve()
+REPO_ROOT = HERE.parents[1]
 APP_PATH = HERE / "app_c1_component_ablation.py"
-QUESTIONS_XLSX = Path(r"D:\VOCs钢铁\数据产出\kgdemoup\score_by_expert.xlsx")
+QUESTIONS_FILE = REPO_ROOT / "test_data" / "evaluation_results_LLM.csv"
 MANIFEST_DIR = OUTPUT_ROOT / "manifests"
 VECTOR_INDEX = Path(
-    r"D:\VOCs钢铁\数据产出\kgdemoup\huggingface\env_faiss_index"
+    os.environ.get("FAISS_DIR", str(REPO_ROOT / "test_data" / "env_faiss_index"))
 )
 
 CONFIG_NAMES = {
@@ -166,6 +167,13 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def read_questions(path):
+    path = Path(path)
+    if path.suffix.lower() == ".csv":
+        return pd.read_csv(path, encoding="utf-8-sig")
+    return pd.read_excel(path, sheet_name="Sheet1")
+
+
 def main() -> None:
     args = parse_args()
     config_name = CONFIG_NAMES[args.config]
@@ -231,7 +239,7 @@ def main() -> None:
         )
         raise SystemExit(2)
 
-    frame = pd.read_excel(QUESTIONS_XLSX, sheet_name="Sheet1")
+    frame = read_questions(QUESTIONS_FILE)
     questions = [
         str(value).strip()
         for value in frame["Test Question"].tolist()
@@ -376,7 +384,7 @@ def main() -> None:
         "anomalous": anomaly,
         "graph_state": state,
         "app_sha256": sha256(APP_PATH),
-        "questions_xlsx": str(QUESTIONS_XLSX),
+        "questions_file": str(QUESTIONS_FILE),
         "vector_index": str(VECTOR_INDEX),
         "model": "gpt-4o-mini",
         "temperature": 0,

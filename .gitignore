@@ -1,0 +1,30 @@
+# Local credentials and machine-specific configuration
+.env
+.env.*
+config.json
+get_data_fromPDF/config.json
+*.secret
+*.key
+*credentials*
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Derived artifacts other than the released FAISS index
+*.npy
+*.npz
+corpus_text/
+workspace/cache/
+workspace/output/

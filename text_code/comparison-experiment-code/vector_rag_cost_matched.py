@@ -21,7 +21,7 @@ import pandas as pd
 import requests
 from sentence_transformers import SentenceTransformer
 
-from vector_rag import QA_TEMPLATE, INDEX_DIR, QUESTIONS_XLSX
+from vector_rag import QA_TEMPLATE, INDEX_DIR, QUESTIONS_FILE
 
 HERE = Path(__file__).resolve().parent
 CHUNKS_PATH = HERE / "corpus_chunks.jsonl"
@@ -39,7 +39,10 @@ def log(fp, message):
 
 
 def load_questions(limit):
-    frame = pd.read_excel(QUESTIONS_XLSX, sheet_name="Sheet1")
+    if QUESTIONS_FILE.suffix.lower() == ".csv":
+        frame = pd.read_csv(QUESTIONS_FILE, encoding="utf-8-sig")
+    else:
+        frame = pd.read_excel(QUESTIONS_FILE, sheet_name="Sheet1")
     questions = [str(value).strip() for value in frame["Test Question"].tolist()]
     return [question for question in questions if question][:limit]
 
