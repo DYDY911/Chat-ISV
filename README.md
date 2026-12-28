@@ -84,6 +84,39 @@ heuristic, or rule-inferred.
 
 ---
 
+## Experimental Configuration Codes
+
+The data files, run logs, and scripts retain the internal configuration codes used
+during evaluation. The following table maps each code to the configuration name
+used in the manuscript and Supporting Information.
+
+| Repository code(s) | Manuscript / SI name | Description |
+|---|---|---|
+| `C1`, `C1_original` | Complete three-tier cascade | Graph-first cascade with local vector and Wikipedia fallback |
+| `C1_VF` | Vector-first cascade | Three-tier cascade with reversed vector-first routing |
+| `C2` | Graph-only retrieval | Neo4j knowledge-graph retrieval without fallback |
+| `C3` | Graph-plus-vector retrieval | Graph retrieval followed by local vector retrieval |
+| `C4` | Vector-only retrieval | Local vector retrieval only |
+| `C3_Wiki` | Graph-plus-vector retrieval with nested Wikipedia fallback | Graph-plus-vector configuration with Wikipedia fallback for unanswered questions |
+| `B1` | Same-corpus vector RAG | Vanilla vector RAG over the shared literature corpus |
+| `B1_cost` | Cost-matched vector RAG | Vector RAG with an increased context budget matched to the complete cascade |
+| `GraphRAG` | GraphRAG local search | Microsoft GraphRAG local-search baseline |
+| `ToG` | Think-on-Graph | Bounded graph-exploration baseline |
+| `G_Retriever_style_zero_shot` | G-Retriever-inspired baseline | Zero-shot proxy using entity-centered subgraph serialization |
+| `KG_prompting_style` | KG-prompting-inspired baseline | Triple-context baseline using related entities and semantic triples |
+| `G1`, `G1_Explicit_only` | Explicit-evidence-only graph | Component ablation using explicit relations only |
+| `G2`, `G2_No_Chunk_MENTIONS` | No-`Chunk` condition | Component ablation removing `Chunk` nodes and `MENTIONS` links |
+| `G3`, `G3_Exact_name` | Literal exact-name ingestion | Component ablation replacing alias-based entity resolution with exact-name matching |
+| `G4`, `G4_No_provenance_context` | Provenance removed from context | Component ablation removing source provenance from the answer context |
+| `LLM`, `evaluation_results_LLM.csv` | No-retrieval GPT-4o-mini baseline | Baseline answering without external retrieved context |
+
+For example, `C1_original_evaluation_results.csv` is the per-question result file for
+the complete three-tier cascade, `C2_evaluation_results.csv` is for graph-only
+retrieval, and `G1_Explicit_only_evaluation_results.csv` is for the
+explicit-evidence-only graph ablation.
+
+---
+
 ## 📋 Prerequisites
 
 ### System Requirements
